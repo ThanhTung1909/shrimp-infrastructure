@@ -1,0 +1,48 @@
+version: "3.8"
+
+services:
+  timescaledb:
+    image: timescale/timescaledb:latest-pg16
+    container_name: local_timescaledb
+    restart: always
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASS}
+      POSTGRES_DB: ${DB_NAME}
+    ports:
+      - "5432:5432"
+    volumes:
+      - local_db_data:/var/lib/postgresql/data
+    networks:
+      - shrimp_local_net
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: local_rabbitmq
+    restart: always
+    ports:
+      - "5672:5672" # Cổng giao tiếp AMQP cho Backend
+      - "15672:15672" # Giao diện Dashboard Web
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBIT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBIT_PASS}
+    networks:
+      - shrimp_local_net
+
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    container_name: local_mosquitto
+    restart: always
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    networks:
+      - shrimp_local_net
+
+volumes:
+  local_db_data:
+
+networks:
+  shrimp_local_net:
+    driver: bridge

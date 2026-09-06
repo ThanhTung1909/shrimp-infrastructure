@@ -1,0 +1,23 @@
+# Environment Variables
+.env
+
+# macOS specific files
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Windows specific files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# IDEs and Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Docker / Infrastructure specific (if any local mounts generate temp files)
+/mosquitto/data/
+/mosquitto/log/
