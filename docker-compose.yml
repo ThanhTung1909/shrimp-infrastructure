@@ -13,6 +13,7 @@ services:
       - "5432:5432"
     volumes:
       - local_db_data:/var/lib/postgresql/data
+      - ./postgres/init-scripts:/docker-entrypoint-initdb.d:ro
     networks:
       - shrimp_local_net
 
@@ -37,6 +38,15 @@ services:
       - "1883:1883"
     volumes:
       - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    networks:
+      - shrimp_local_net
+
+  redis:
+    image: redis:7-alpine
+    container_name: local_redis
+    restart: always
+    ports:
+      - "6379:6379"
     networks:
       - shrimp_local_net
 
