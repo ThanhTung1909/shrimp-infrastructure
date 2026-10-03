@@ -96,15 +96,18 @@ CREATE TABLE IF NOT EXISTS "pond" (
     "created_at" TIMESTAMPTZ DEFAULT now() NOT NULL
 );
 
--- 5. Bảng Thiết bị IoT (device)
+-- 5. Bảng Thiết bị IoT (device) - Trạm đo Trung Tâm ESP32 (Kit tích hợp đa cảm biến)
+-- Quan hệ: 1 Pond --- N Device (1 Ao có thể lắp 1 hoặc nhiều Trạm đo ESP32 tùy diện tích)
 CREATE TABLE IF NOT EXISTS "device" (
     "device_id" UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
     "pond_id" UUID NOT NULL REFERENCES "pond"("pond_id") ON DELETE CASCADE,
-    "device_name" VARCHAR(100) NOT NULL,
-    "mac_address" VARCHAR(50) NOT NULL UNIQUE,
+    "device_name" VARCHAR(100) NOT NULL, -- Tên trạm đo (VD: Trạm đo Trung Tâm ESP32 - Ao Thẻ 01)
+    "mac_address" VARCHAR(50) NOT NULL UNIQUE, -- Địa chỉ MAC cứng của vi điều khiển ESP32 trong trạm
     "firmware_version" VARCHAR(50),
     "status" "device_status" DEFAULT 'OFFLINE'::"device_status" NOT NULL,
-    "last_active_at" TIMESTAMPTZ
+    "last_active_at" TIMESTAMPTZ,
+    "created_at" TIMESTAMPTZ DEFAULT now() NOT NULL,
+    "updated_at" TIMESTAMPTZ DEFAULT now() NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS "idx_device_status_last_active" ON "device" ("status", "last_active_at");
