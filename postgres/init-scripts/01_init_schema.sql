@@ -88,12 +88,15 @@ CREATE INDEX IF NOT EXISTS "idx_user_sessions_token_family" ON "user_sessions" (
 CREATE TABLE IF NOT EXISTS "pond" (
     "pond_id" UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
     "user_id" UUID NOT NULL REFERENCES "users"("user_id") ON DELETE CASCADE,
-    "pond_name" VARCHAR(100) NOT NULL,
+    "pond_name" VARCHAR(100) NOT NULL UNIQUE,
+    "location" VARCHAR(255),
+    "capacity" INT,
     "area_m2" DOUBLE PRECISION NOT NULL,
     "depth_m" DOUBLE PRECISION NOT NULL,
     "shrimp_density" INT NOT NULL,
     "status" "pondstatus" DEFAULT 'EMPTY'::"pondstatus" NOT NULL,
-    "created_at" TIMESTAMPTZ DEFAULT now() NOT NULL
+    "created_at" TIMESTAMPTZ DEFAULT now() NOT NULL,
+    "updated_at" TIMESTAMPTZ DEFAULT now() NOT NULL
 );
 
 -- 5. Bảng Thiết bị IoT (device) - Trạm đo Trung Tâm ESP32 (Kit tích hợp đa cảm biến)
