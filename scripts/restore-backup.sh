@@ -46,9 +46,16 @@ for i in $(seq 1 30); do
 done
 
 if [[ "$FORCE" == "false" ]]; then
-  EXISTING_USERS="$(docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" exec -T timescaledb \
+  HAS_USERS_TABLE="$(docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" exec -T timescaledb \
     psql -U "${DB_USER}" -d "${DB_NAME}" -tAc \
-    "SELECT CASE WHEN to_regclass('public.users') IS NULL THEN 0 ELSE (SELECT count(*) FROM public.users) END;" | tr -d '[:space:]')"
+    "SELECT CASE WHEN to_regclass('public.users') IS NULL THEN 0 ELSE 1 END;" | tr -d '[:space:]')"
+
+  EXISTING_USERS=0
+  if [[ "$HAS_USERS_TABLE" == "1" ]]; then
+    EXISTING_USERS="$(docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" exec -T timescaledb \
+      psql -U "${DB_USER}" -d "${DB_NAME}" -tAc \
+      "SELECT count(*) FROM public.users;" | tr -d '[:space:]')"
+  fi
 
   if [[ "${EXISTING_USERS:-0}" -gt 0 ]]; then
     echo "Database da co ${EXISTING_USERS} ban ghi trong bang users. Bo qua restore de tranh ghi de du lieu."
