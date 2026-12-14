@@ -1,5 +1,10 @@
 # Environment Variables
 .env
+.env.prod
+
+# Generated production secrets / backups
+/mosquitto/prod/passwd
+/postgres/backups/daily/
 
 # macOS specific files
 .DS_Store

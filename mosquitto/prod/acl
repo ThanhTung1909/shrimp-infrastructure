@@ -1,0 +1,9 @@
+# Core Backend: doc va ghi tat ca topic telemetry/ack/status
+user backend_service
+topic readwrite telemetry/devices/#
+
+# Thiet bi ESP32: chi duoc gui data/status va nhan ack
+user esp32_device
+topic write telemetry/devices/+/data
+topic write telemetry/devices/+/status
+topic read telemetry/devices/+/ack

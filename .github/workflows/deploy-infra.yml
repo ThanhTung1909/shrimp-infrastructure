@@ -1,0 +1,59 @@
+name: AquaSense Infrastructure CI/CD
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate Compose, Caddyfile & Scripts
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate shell scripts syntax
+        run: bash -n scripts/*.sh
+
+      - name: Validate docker-compose.prod.yml
+        run: docker compose --env-file .env.prod.example -f docker-compose.prod.yml config --quiet
+
+      - name: Validate Caddyfile
+        run: |
+          docker run --rm \
+            -v "$PWD/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            -e ACME_EMAIL=admin@aquasense.vn \
+            -e APP_DOMAIN=app.127.0.0.1.nip.io \
+            -e API_DOMAIN=api.127.0.0.1.nip.io \
+            caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile
+
+  deploy-infra:
+    name: Sync & Reload Infra on GCP VPS
+    needs: validate
+    if: ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch') && vars.GCP_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Sync shrimp-infrastructure & update core infra services
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.GCP_VPS_HOST }}
+          username: ${{ secrets.GCP_VPS_USER }}
+          key: ${{ secrets.GCP_VPS_SSH_KEY }}
+          port: ${{ secrets.GCP_VPS_PORT || 22 }}
+          script: |
+            set -euo pipefail
+            cd /opt/aquasense/shrimp-infrastructure
+            git pull --ff-only origin main
+            if [[ ! -f mosquitto/prod/passwd ]]; then
+              ./scripts/init-mosquitto-auth.sh
+            fi
+            docker compose --env-file .env.prod -f docker-compose.prod.yml up -d timescaledb redis rabbitmq mosquitto caddy
+            docker compose --env-file .env.prod -f docker-compose.prod.yml exec -T caddy caddy reload --config /etc/caddy/Caddyfile || true

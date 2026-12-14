@@ -1,0 +1,18 @@
+services:
+  web:
+    build:
+      context: ../aquasense-fe
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: https://${API_DOMAIN}
+        VITE_SOCKET_URL: https://${API_DOMAIN}
+
+  core_backend:
+    build:
+      context: ../shrimp-core-backend
+      dockerfile: Dockerfile
+
+  ai_service:
+    build:
+      context: ../ai_service
+      dockerfile: Dockerfile

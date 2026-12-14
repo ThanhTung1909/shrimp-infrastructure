@@ -1,0 +1,295 @@
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: prod_caddy
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+      core_backend:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL}
+      APP_DOMAIN: ${APP_DOMAIN}
+      API_DOMAIN: ${API_DOMAIN}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - aquasense_net
+    mem_limit: 256m
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  web:
+    image: ${WEB_IMAGE:-ghcr.io/minhhoanghtm/aquasense-fe:latest}
+    container_name: prod_web
+    restart: unless-stopped
+    networks:
+      - aquasense_net
+    mem_limit: 256m
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  core_backend:
+    image: ${BACKEND_IMAGE:-ghcr.io/thanhtung1909/shrimp-core-backend:latest}
+    container_name: prod_core_backend
+    restart: unless-stopped
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      mosquitto:
+        condition: service_healthy
+      ai_service:
+        condition: service_healthy
+    environment:
+      PORT: 3000
+      NODE_ENV: production
+      CORS_ORIGIN: ${CORS_ORIGIN}
+      TRUSTED_PROXY_CIDRS: ${TRUSTED_PROXY_CIDRS:-172.16.0.0/12,10.0.0.0/8,127.0.0.1/32}
+      AUTH_OTP_CONSOLE_FALLBACK: "false"
+
+      DB_HOST: timescaledb
+      DB_PORT: 5432
+      DB_USER: ${DB_USER}
+      DB_PASS: ${DB_PASS}
+      DB_NAME: ${DB_NAME}
+      DB_SYNCHRONIZE: "false"
+
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      REDIS_DB: ${REDIS_DB:-0}
+
+      MQTT_BROKER_URL: mqtt://mosquitto:1883
+      MQTT_TOPIC: ${MQTT_TOPIC:-telemetry/devices/+/data}
+      MQTT_USER: ${MQTT_BACKEND_USER:-backend_service}
+      MQTT_PASS: ${MQTT_BACKEND_PASS}
+
+      RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@rabbitmq:5672
+      AI_RISK_ALERTS_CONSUMER_ENABLED: ${AI_RISK_ALERTS_CONSUMER_ENABLED:-false}
+      AI_RISK_ALERTS_EXCHANGE: ${AI_RISK_ALERTS_EXCHANGE:-shrimp.events}
+      AI_RISK_ALERTS_QUEUE: ${AI_RISK_ALERTS_QUEUE:-ai_risk_alerts}
+      AI_RISK_ALERTS_DLQ: ${AI_RISK_ALERTS_DLQ:-ai_risk_alerts.dlq}
+      AI_RISK_ALERTS_PREFETCH: ${AI_RISK_ALERTS_PREFETCH:-10}
+      AI_RISK_ALERTS_MAX_RETRIES: ${AI_RISK_ALERTS_MAX_RETRIES:-3}
+      AI_RISK_ALERTS_MAX_AGE_MINUTES: ${AI_RISK_ALERTS_MAX_AGE_MINUTES:-15}
+      AI_RISK_ALERTS_CONNECT_TIMEOUT_MS: ${AI_RISK_ALERTS_CONNECT_TIMEOUT_MS:-5000}
+      AI_RISK_ALERTS_PUBLISH_CONFIRM_TIMEOUT_MS: ${AI_RISK_ALERTS_PUBLISH_CONFIRM_TIMEOUT_MS:-5000}
+      AI_RISK_ALERTS_RECONNECT_DELAY_MS: ${AI_RISK_ALERTS_RECONNECT_DELAY_MS:-5000}
+      AI_RISK_ALERTS_OUTBOX_POLL_MS: ${AI_RISK_ALERTS_OUTBOX_POLL_MS:-1000}
+      AI_RISK_ALERTS_OUTBOX_LOCK_MS: ${AI_RISK_ALERTS_OUTBOX_LOCK_MS:-30000}
+
+      AI_PREDICTION_API_URL: http://ai_service:8000/api/predict
+      AI_PREDICTION_CONTRACT_VERSION: ${AI_PREDICTION_CONTRACT_VERSION:-ai-develop-v1}
+      AI_PRODUCTION_INFERENCE_APPROVED: ${AI_PRODUCTION_INFERENCE_APPROVED:-false}
+      PREDICTION_TELEMETRY_MAX_AGE_MINUTES: ${PREDICTION_TELEMETRY_MAX_AGE_MINUTES:-15}
+      AI_PREDICTION_TIMEOUT_MS: ${AI_PREDICTION_TIMEOUT_MS:-10000}
+      AI_PREDICTION_CACHE_TTL_MINUTES: ${AI_PREDICTION_CACHE_TTL_MINUTES:-15}
+      DEVICE_STALE_TIMEOUT_MINUTES: ${DEVICE_STALE_TIMEOUT_MINUTES:-15}
+
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+      JWT_ACCESS_EXPIRES_IN: ${JWT_ACCESS_EXPIRES_IN:-15m}
+      JWT_REFRESH_EXPIRES_IN: ${JWT_REFRESH_EXPIRES_IN:-7d}
+
+      EMAIL_HOST: ${EMAIL_HOST:-smtp.gmail.com}
+      EMAIL_PORT: ${EMAIL_PORT:-587}
+      EMAIL_SECURE: ${EMAIL_SECURE:-false}
+      EMAIL_USER: ${EMAIL_USER:-}
+      EMAIL_PASS: ${EMAIL_PASS:-}
+      EMAIL_TIMEOUT_MS: ${EMAIL_TIMEOUT_MS:-10000}
+      EMAIL_MODE: ${EMAIL_MODE:-smtp}
+
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}
+      FIREBASE_CLIENT_EMAIL: ${FIREBASE_CLIENT_EMAIL:-}
+      FIREBASE_PRIVATE_KEY: ${FIREBASE_PRIVATE_KEY:-}
+
+      SMS_MODE: ${SMS_MODE:-esms}
+      ESMS_API_KEY: ${ESMS_API_KEY:-}
+      ESMS_SECRET_KEY: ${ESMS_SECRET_KEY:-}
+      ESMS_BRANDNAME: ${ESMS_BRANDNAME:-}
+      ESMS_SMS_TYPE: ${ESMS_SMS_TYPE:-2}
+      ESMS_CONTENT_TEMPLATE: ${ESMS_CONTENT_TEMPLATE:-{OTP} la ma xac minh dang ky {BRANDNAME} cua ban}
+      ESMS_TIMEOUT_MS: ${ESMS_TIMEOUT_MS:-10000}
+    networks:
+      - aquasense_net
+    mem_limit: 1024m
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  ai_service:
+    image: ${AI_IMAGE:-ghcr.io/thanhtung1909/shrimp-ai-service:latest}
+    container_name: prod_ai_service
+    restart: unless-stopped
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      APP_ENV: production
+      APP_HOST: 0.0.0.0
+      APP_PORT: 8000
+      DB_HOST: timescaledb
+      DB_PORT: 5432
+      DB_USER: ${DB_USER}
+      DB_PASS: ${DB_PASS}
+      DB_NAME: ${DB_NAME}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      REDIS_DB: ${REDIS_DB:-0}
+      REDIS_CACHE_TTL: ${REDIS_CACHE_TTL:-1800}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASS: ${RABBITMQ_PASS}
+      RABBITMQ_EXCHANGE: ${AI_RISK_ALERTS_EXCHANGE:-shrimp.events}
+      RABBITMQ_QUEUE: ${AI_RISK_ALERTS_QUEUE:-ai_risk_alerts}
+      CORE_BACKEND_URL: http://core_backend:3000
+    networks:
+      - aquasense_net
+    mem_limit: 1024m
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  timescaledb:
+    image: timescale/timescaledb:latest-pg16
+    container_name: prod_timescaledb
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASS}
+      POSTGRES_DB: ${DB_NAME}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - prod_db_data:/var/lib/postgresql/data
+      - ./postgres/backups:/backups:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - aquasense_net
+    mem_limit: 2048m
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  redis:
+    image: redis:7-alpine
+    container_name: prod_redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - prod_redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"${REDIS_PASSWORD}\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - aquasense_net
+    mem_limit: 512m
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: prod_rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS}
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - prod_rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 25s
+    networks:
+      - aquasense_net
+    mem_limit: 768m
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    container_name: prod_mosquitto
+    restart: unless-stopped
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto/prod/mosquitto.prod.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/prod/acl:/mosquitto/config/acl:ro
+      - ./mosquitto/prod/passwd:/mosquitto/config/passwd:ro
+      - prod_mosquitto_data:/mosquitto/data
+      - prod_mosquitto_log:/mosquitto/log
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 1883 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - aquasense_net
+    mem_limit: 256m
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  caddy_data:
+  caddy_config:
+  prod_db_data:
+  prod_redis_data:
+  prod_rabbitmq_data:
+  prod_mosquitto_data:
+  prod_mosquitto_log:
+
+networks:
+  aquasense_net:
+    driver: bridge
